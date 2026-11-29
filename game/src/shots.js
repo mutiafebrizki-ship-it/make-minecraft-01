@@ -27,9 +27,9 @@ export function applyShot(game, params) {
 
   if (shot === 'title') {
     game.startRun(seed, 'title');
-    const p = game.player;
-    game.cam.x = p.cx - 2;
-    game.cam.y = p.cy - 1;
+    const w = game.world;
+    game.cam.x = w.beacon.x + 4;
+    game.cam.y = w.beacon.y - 9;
     game.clampCamera();
     return true;
   }
@@ -48,6 +48,7 @@ export function applyShot(game, params) {
     player.shards = 1;
     player.flips = 2;
     player.flipFlash = 0.9;
+    game.elapsed = 64;
     game.effects.burst(player.cx, player.cy, '#7fe6ff', 28, 7);
     game.effects.ring(player.cx, player.cy, '#7fe6ff');
     game.effects.toast('Gravity flipped — the ceiling is your floor now');
@@ -80,6 +81,7 @@ export function applyShot(game, params) {
     player.charges = 2;
     player.shards = 2;
     player.blocksPlaced = 19;
+    game.elapsed = 132;
     game.effects.burst(player.cx + 1.4, player.cy - 0.6, '#75577e', 10, 3);
     game.effects.toast('Build out over the chasm before you turn gravity');
     game.cam.x = player.cx + 3.2;
@@ -99,7 +101,7 @@ export function applyShot(game, params) {
     game.elapsed = 187;
     game.state = 'win';
     game.cam.x = world.beacon.x;
-    game.cam.y = world.beacon.y - 2.4;
+    game.cam.y = world.beacon.y - 8.5;
     game.clampCamera();
     return true;
   }

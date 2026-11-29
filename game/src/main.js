@@ -11,12 +11,6 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const params = new URLSearchParams(location.search);
 const staged = params.has('shot');
 
-// Temporary: surface a thrown error in the title so a headless run can see it.
-window.addEventListener('error', (e) => {
-  document.title = 'ERR: ' + e.message;
-  window.__hollowturnError = e.message;
-});
-
 const input = new Input(canvas);
 const sfx = new Sfx();
 const game = new Game(sfx, input);

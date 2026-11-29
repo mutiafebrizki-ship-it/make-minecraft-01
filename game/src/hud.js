@@ -75,17 +75,17 @@ export function drawHud(ctx, view, game) {
   ctx.fillText(fmtTime(game.elapsed), view.w - 186, 72);
   label(ctx, `${p.blocksPlaced} placed`, view.w - 78, 72, PALETTE.dim, 11);
 
-  // Emberglass charges and gravity state.
-  panel(ctx, 24, view.h - 96, 232, 68);
-  label(ctx, 'Emberglass flips', 38, view.h - 74);
+  // Emberglass charges and gravity state, in two well-separated columns.
+  panel(ctx, 24, view.h - 96, 300, 68);
+  label(ctx, 'Emberglass', 38, view.h - 74);
   ctx.font = `700 18px ${MONO}`;
   ctx.fillStyle = p.charges > 0 ? '#ffc46b' : 'rgba(255,196,107,0.35)';
   ctx.fillText(`\u25C6 ${p.charges}`, 38, view.h - 46);
-  label(ctx, 'Gravity', 122, view.h - 74);
+  label(ctx, 'Gravity', 190, view.h - 74);
   ctx.fillStyle = p.gdir > 0 ? '#9fb4ff' : '#7fe6ff';
   ctx.font = `700 18px ${MONO}`;
-  ctx.fillText(p.gdir > 0 ? 'DOWN \u2193' : 'UP \u2191', 122, view.h - 46);
-  label(ctx, 'F', 214, view.h - 44, 'rgba(200,210,240,0.5)', 11);
+  ctx.fillText(p.gdir > 0 ? 'DOWN \u2193' : 'UP \u2191', 190, view.h - 46);
+  label(ctx, 'F', 282, view.h - 44, 'rgba(200,210,240,0.5)', 11);
 
   // Hotbar.
   const slots = [B.LOAM, B.RIME, B.BLOOM];
@@ -139,7 +139,7 @@ export function drawHud(ctx, view, game) {
 }
 
 export function drawTitle(ctx, view, game) {
-  ctx.fillStyle = 'rgba(6,8,18,0.72)';
+  ctx.fillStyle = 'rgba(6,8,18,0.60)';
   ctx.fillRect(0, 0, view.w, view.h);
 
   const cx = view.w / 2;
