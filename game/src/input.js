@@ -1,62 +1,79 @@
-// Keyboard and mouse. Held keys walk and jump; the mouse aims at a cell; left click digs and right
-// click places; 1 to 3 pick the block. One-shot presses (start, pause, restart) are queued as bit
-// flags and taken once by the loop.
+// Input: keyboard for movement and tools, mouse for the pointer in the world.
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
+export class Input {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.left = false;
+    this.right = false;
+    this.up = false;
+    this.down = false;
+    this.jumpHeld = false;
+    this.jumpQueued = false;
+    this.mouseX = 0;
+    this.mouseY = 0;
+    this.mouseDown = false;
+    this.rightDown = false;
+    this.spaceHeld = false;
+    this.actions = [];
+    this.clickedThisFrame = false;
+    this._clickQueued = false;
 
-export function createInput(canvas, view) {
-  const held = new Set();
-  const mouse = { x: view.width / 2, y: view.height / 2, dig: false, place: false };
-  let actions = 0;
-  let slot = -1;
+    window.addEventListener('keydown', (e) => this.onKey(e, true));
+    window.addEventListener('keyup', (e) => this.onKey(e, false));
+    canvas.addEventListener('mousemove', (e) => this.onMove(e));
+    canvas.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      this.onMove(e);
+      if (e.button === 0) {
+        this.mouseDown = true;
+        this._clickQueued = true;
+      }
+      if (e.button === 2) this.rightDown = true;
+      this.actions.push({ type: 'click', button: e.button });
+    });
+    canvas.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouseDown = false;
+      if (e.button === 2) this.rightDown = false;
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('blur', () => {
+      this.left = this.right = this.up = this.down = false;
+      this.mouseDown = this.rightDown = false;
+    });
+  }
 
-  window.addEventListener('keydown', (event) => {
-    if (['Space', 'Enter'].includes(event.code) && !event.repeat) actions |= ACTION_CONFIRM;
-    if (['KeyP', 'Escape'].includes(event.code) && !event.repeat) actions |= ACTION_PAUSE;
-    if (/^Digit[1-3]$/.test(event.code)) slot = Number(event.code.slice(5)) - 1;
-    held.add(event.code);
-    if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => held.delete(event.code));
-  window.addEventListener('blur', () => held.clear());
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-  canvas.addEventListener('pointermove', (event) => {
-    const box = canvas.getBoundingClientRect();
-    mouse.x = ((event.clientX - box.left) / box.width) * view.width;
-    mouse.y = ((event.clientY - box.top) / box.height) * view.height;
-  });
-  canvas.addEventListener('pointerdown', (event) => {
-    if (event.button === 0) mouse.dig = true;
-    if (event.button === 2) mouse.place = true;
-    actions |= ACTION_CONFIRM;
-  });
+  onMove(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.mouseX = ((e.clientX - rect.left) / rect.width) * this.canvas.width;
+    this.mouseY = ((e.clientY - rect.top) / rect.height) * this.canvas.height;
+  }
 
-  return {
-    mouse,
-    move() {
-      const left = held.has('KeyA') || held.has('ArrowLeft');
-      const right = held.has('KeyD') || held.has('ArrowRight');
-      return (right ? 1 : 0) - (left ? 1 : 0);
-    },
-    jump() {
-      return held.has('KeyW') || held.has('ArrowUp') || held.has('Space');
-    },
-    takeSlot() {
-      const taken = slot;
-      slot = -1;
-      return taken;
-    },
-    takeClicks() {
-      const clicks = { dig: mouse.dig, place: mouse.place };
-      mouse.dig = false;
-      mouse.place = false;
-      return clicks;
-    },
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
-  };
+  onKey(e, down) {
+    const k = e.key.toLowerCase();
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
+    if (k === 'a' || k === 'arrowleft') this.left = down;
+    if (k === 'd' || k === 'arrowright') this.right = down;
+    if (k === 'w' || k === 'arrowup') this.up = down;
+    if (k === 's' || k === 'arrowdown') this.down = down;
+    if (k === ' ') {
+      if (down && !this.spaceHeld) this.jumpQueued = true;
+      this.spaceHeld = down;
+      this.jumpHeld = down;
+    }
+    if (down) this.actions.push({ type: 'key', key: k });
+  }
+
+  takeActions() {
+    const a = this.actions;
+    this.actions = [];
+    return a;
+  }
+
+  takeClick() {
+    if (this._clickQueued) {
+      this._clickQueued = false;
+      return true;
+    }
+    return false;
+  }
 }

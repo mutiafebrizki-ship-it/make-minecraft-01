@@ -1,78 +1,108 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one starts a fresh world from the seed
-// and plays the real rules forward: the digger walks, digs a shaft down toward the nearest gems and
-// builds a few blocks (the sand falls, as the twist says), so the same seed always gives the same frame.
-import { GEM, LAVA, STEP } from './config.js';
-import { MODE_PLAY, MODE_TITLE } from './game.js';
+// Screenshot staging: ?shot=title|flip|build|win&seed=N sets up one exact
+// moment of the game so each screenshot is a real render of a scene the game
+// can actually be in.
 
-/** Hold the controls for `seconds` of play. */
-function play(game, seconds, controls) {
-  for (let t = 0; t < seconds; t += STEP) game.step(STEP, { move: 0, jump: false, slot: -1, dig: false, place: false, mouse: { x: 0, y: 0 }, ...controls });
+import { TITLE_SEED } from './config.js';
+import { B } from './blocks.js';
+
+// A column of the ceiling island with open air beneath it.
+function ceilingColumn(world, fromX) {
+  for (let i = 0; i < world.w - 8; i++) {
+    const x = 4 + ((fromX + i) % (world.w - 8));
+    const yb = world.overBottom[x];
+    if (world.solid(x, yb) && !world.solid(x, yb + 1) && !world.solid(x, yb + 2) && !world.solid(x, yb + 3)) {
+      return { x, y: yb };
+    }
+  }
+  return { x: 40, y: 22 };
 }
 
-/** Dig straight down under the digger (both columns its body stands on) `depth` tiles, a tile at a time, falling as it goes. */
-function digDown(game, depth) {
-  for (let i = 0; i < depth; i += 1) {
-    const b = game.player.body;
-    const y = Math.floor(b.y + 1.75);
-    game.digAt(Math.floor(b.x), y);
-    game.digAt(Math.floor(b.x + 0.74), y);
-    play(game, 0.3, {});
-  }
-}
+export function applyShot(game, params) {
+  const shot = params.get('shot');
+  if (!shot) return false;
 
-/** Dig the cells beside the digger, `steps` columns toward `side` (-1 or 1), walking into the gap. */
-function tunnel(game, side, steps) {
-  for (let i = 0; i < steps; i += 1) {
-    const b = game.player.body;
-    const x = Math.floor(b.x + 0.35) + side;
-    const y = Math.floor(b.y + 1.2);
-    game.digAt(x, y);
-    game.digAt(x, y - 1);
-    play(game, 0.1, { move: side });
-  }
-}
+  document.body.classList.add('staged');
+  game.staged = true;
+  const seed = Number(params.get('seed') || TITLE_SEED);
 
-/**
- * Set `game` to the named scene (start, play or end; any other name is start), returning the best time
- * the screen shows.
- */
-export function stageShot(name, game) {
-  game.reset();
-  if (name !== 'play' && name !== 'end') {
-    game.run.mode = MODE_TITLE;
-    return 0;
+  if (shot === 'title') {
+    game.startRun(seed, 'title');
+    const p = game.player;
+    game.cam.x = p.cx - 2;
+    game.cam.y = p.cy - 1;
+    game.clampCamera();
+    return true;
   }
-  game.run.mode = MODE_PLAY;
-  play(game, 0.5, {});
-  // Walk to the column above the shallowest gem and dig down to its row, then tunnel to it.
-  const b = game.player.body;
-  const gems = game.world.state.gems.slice().sort((p, q) => p[1] - q[1] || Math.abs(p[0] - b.x) - Math.abs(q[0] - b.x));
-  const [gx, gy] = gems[0];
-  const side = gx > b.x ? 1 : -1;
-  for (let i = 0; i < 400 && Math.floor(game.player.body.x + 0.35) !== gx - side * 3; i += 1) play(game, 0.05, { move: side, jump: true });
-  play(game, 0.6, {});
-  digDown(game, Math.max(0, gy - Math.floor(game.player.body.y + 1.7) + 1));
-  tunnel(game, side, 4);
-  if (game.world.get(gx, gy) === GEM) game.digAt(gx, gy);
-  // Build a short stair back up: dirt, then sand on it, which holds; sand placed over the gap would drop.
-  game.run.slot = 0;
-  const px = Math.floor(game.player.body.x + 0.35) - side;
-  const py = Math.floor(game.player.body.y);
-  game.placeAt(px, py);
-  game.run.slot = 1;
-  game.placeAt(px, py - 1);
-  play(game, 1.2, {});
-  game.run.time += 71;
-  game.run.message = `Gem ${game.run.gems} of 6`;
-  if (name === 'end') {
-    // Head for the nearest lava pool and dig down into it, as a greedy digger does: the run ends in the lava.
-    let lavaX = -1;
-    for (let x = 0; x < game.world.width; x += 1) if (game.world.get(x, game.world.height - 3) === LAVA && (lavaX < 0 || Math.abs(x - game.player.body.x) < Math.abs(lavaX - game.player.body.x))) lavaX = x;
-    const way = lavaX > game.player.body.x ? 1 : -1;
-    for (let i = 0; i < 60 && (lavaX + 0.5 - (game.player.body.x + 0.375)) * way > 0.5; i += 1) tunnel(game, way, 1);
-    for (let i = 0; i < 60 && game.run.mode === MODE_PLAY; i += 1) digDown(game, 1);
-    game.run.time += 40;
-  }
-  return 0;
-}
 
+  game.startRun(seed, 'play');
+  const world = game.world;
+  const player = game.player;
+
+  if (shot === 'flip') {
+    const col = ceilingColumn(world, 58);
+    player.x = col.x + 0.5 - player.w / 2;
+    player.y = col.y + 1.02;
+    player.gdir = -1;
+    player.onGround = true;
+    player.charges = 3;
+    player.shards = 1;
+    player.flips = 2;
+    player.flipFlash = 0.9;
+    game.effects.burst(player.cx, player.cy, '#7fe6ff', 28, 7);
+    game.effects.ring(player.cx, player.cy, '#7fe6ff');
+    game.effects.toast('Gravity flipped — the ceiling is your floor now');
+    game.cam.x = player.cx + 1;
+    game.cam.y = player.cy + 4.5;
+    game.clampCamera();
+    return true;
+  }
+
+  if (shot === 'build') {
+    const island = world.islands.slice().sort((a, b) => b.r - a.r)[0] || { x: 104, y: 56, r: 5 };
+    const deck = Math.round(island.y - island.r * 0.58);
+    const bx = island.x + 2;
+
+    // A plank bridge struck out from the island, then a raised watchtower.
+    for (let k = 0; k < 13; k++) {
+      const x = bx + k;
+      const y = k >= 8 ? deck - 1 : deck;
+      if (world.at(x, y) === B.EMPTY) world.put(x, y, B.LOAM);
+      if (k % 4 === 2 && world.at(x, y - 2) === B.EMPTY) world.put(x, y - 2, B.BLOOM);
+    }
+    for (let k = 0; k < 3; k++) world.put(bx + 12, deck - 2 - k, B.RIME);
+    world.put(bx + 11, deck - 3, B.EMBER);
+
+    player.x = bx + 2.5;
+    player.y = deck - player.h;
+    player.vy = 0;
+    player.gdir = 1;
+    player.onGround = true;
+    player.charges = 2;
+    player.shards = 2;
+    player.blocksPlaced = 19;
+    game.effects.burst(player.cx + 1.4, player.cy - 0.6, '#75577e', 10, 3);
+    game.effects.toast('Build out over the chasm before you turn gravity');
+    game.cam.x = player.cx + 3.2;
+    game.cam.y = player.cy + 3.4;
+    game.clampCamera();
+    return true;
+  }
+
+  if (shot === 'win') {
+    player.shards = 3;
+    player.blocksPlaced = 34;
+    player.flips = 6;
+    player.x = world.beacon.x - player.w / 2;
+    player.y = world.beacon.y - player.h;
+    player.vy = 0;
+    player.onGround = true;
+    game.elapsed = 187;
+    game.state = 'win';
+    game.cam.x = world.beacon.x;
+    game.cam.y = world.beacon.y - 2.4;
+    game.clampCamera();
+    return true;
+  }
+
+  return false;
+}
